@@ -53,17 +53,21 @@ if [ -n "$CLIENT_EXE" ]; then
     cp -r "$CLIENT_DIR" "$OUTPUT_DIR/"
     echo "Unity License Client installation folder copied to $OUTPUT_DIR/$(basename "$CLIENT_DIR")"
     
-    # Read the Licensing Client version from deps.json file
+    # Read the Licensing Client version from deps.json, falling back to --version
+    VERSION=""
     DEPS_JSON="$CLIENT_DIR/Unity.Licensing.Client.deps.json"
     if [ -f "$DEPS_JSON" ]; then
         # Extract everything between "Unity.Licensing.Client/" and the next quote
         VERSION=$(grep -m 1 "Unity.Licensing.Client/" "$DEPS_JSON" | sed -n 's/.*Unity.Licensing.Client\/\([^"]*\).*/\1/p')
     fi
     if [ -z "$VERSION" ]; then
-        echo "Could not calculate licensing client version"
-        exit 2 
+        VERSION=$(DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 "$CLIENT_EXE" --version | sed -n 's/.* \([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
     fi
-    printf "%s" "$VERSION" >> ulc_version_linux
+    if [ -z "$VERSION" ]; then
+        echo "Could not calculate licensing client version"
+        exit 2
+    fi
+    printf "%s" "$VERSION" > ulc_version_linux
     # Bundle everything in a zip file
     ZIP_NAME="UnityLicensingClient-${VERSION}.zip"
     zip -r "$ZIP_NAME" "$OUTPUT_DIR" > /dev/null
